@@ -1,0 +1,5 @@
+# runtime data - device list, settings, notification tokens, banner photos
+data/
+__pycache__/
+*.pyc
+.DS_Store
