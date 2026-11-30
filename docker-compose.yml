@@ -1,8 +1,7 @@
 services:
   show-monitor:
     # Pre-built image from GitHub (built automatically on every push).
-    # Replace YOUR_GITHUB_USERNAME - it must be all lowercase.
-    image: ghcr.io/YOUR_GITHUB_USERNAME/show-monitor:latest
+    image: ghcr.io/twoolums/show-monitor:latest
     # To build from the source in this folder instead, comment out "image:" above and use:
     # build: .
     container_name: show-monitor

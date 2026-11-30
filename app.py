@@ -162,6 +162,12 @@ def check_fpp(ip, res):
     if played is not None and left is not None and played + left > 0:
         res["progress"] = {"played": played, "left": left}
     res["uptime"] = st.get("uptime", "")
+    try:                                   # is a display test running?
+        tm = get_json(ip, "/api/testmode")
+        res["testing"] = {"on": bool(tm.get("enabled")), "mode": tm.get("mode", ""),
+                          "sub": tm.get("subMode", ""), "target": tm.get("channelSet", "")} if tm.get("enabled") else None
+    except Exception:
+        res["testing"] = None
     vol = num(st.get("volume"))
     res["volume"] = int(vol) if vol is not None else None
     res["warnings"] = [w if isinstance(w, str) else w.get("message", str(w)) for w in (st.get("warnings") or [])]
@@ -413,6 +419,26 @@ def control(ip, kind, b):
                     fpp_post(ip, "/api/system/volume", {"volume": v})
                 except Exception:
                     fpp_get(ip, cmd("Volume Set", v))
+            elif action == "test_start":
+                pattern = b.get("pattern", "chase")
+                target = str(b.get("target") or "").strip()
+                if target and not re.fullmatch(r"\d+(-\d+)?(;\d+(-\d+)?)*", target):
+                    target = ";".join(t.strip() for t in target.split(";") if t.strip())   # model name(s)
+                interval = str(max(100, min(5000, int(b.get("interval", 1000)))))
+                if pattern == "solid":
+                    color = str(b.get("color", "#ff0000"))
+                    if not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
+                        return "Pick a color"
+                    args = [interval, "RGB Single Color", target or "*", color]
+                elif pattern == "cycle":
+                    args = [interval, "RGB Cycle", target or "*", "R-G-B"]
+                else:
+                    args = [interval, "RGB Chase", target or "*", "R-G-B"]
+                fpp_post(ip, "/api/command", {"command": "Test Start", "multisyncCommand": bool(b.get("remotes")),
+                                              "multisyncHosts": "", "args": args})
+            elif action == "test_stop":
+                fpp_post(ip, "/api/command", {"command": "Test Stop", "multisyncCommand": bool(b.get("remotes", True)),
+                                              "multisyncHosts": "", "args": []})
             elif action == "restart_fppd":
                 fpp_get(ip, "/api/system/fppd/restart")
             elif action == "reboot":
@@ -495,6 +521,15 @@ class Handler(BaseHTTPRequestHandler):
                 hs, rs = list(hosts), dict(status)
             title, text = build_report(hs, rs)
             return self.send(200, {"title": title, "text": text})
+        if path.startswith("/api/control/") and path.endswith("/models"):
+            ip = urllib.parse.unquote(path.split("/")[3])
+            if not self.pin_ok():
+                return self.send(401, {"error": "PIN required"})
+            try:
+                models = get_json(ip, "/api/models?simple=true")
+                return self.send(200, {"models": sorted((m if isinstance(m, str) else m.get("Name", "")) for m in models)})
+            except Exception as e:
+                return self.send(502, {"error": str(getattr(e, "reason", e))})
         if path.startswith("/api/control/") and path.endswith("/playlists"):
             ip = urllib.parse.unquote(path.split("/")[3])
             if not self.pin_ok():

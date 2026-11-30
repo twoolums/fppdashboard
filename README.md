@@ -32,6 +32,18 @@ slider, except while the WLED is receiving show data.
 Anyone on your network can open the dashboard, so you can set a **Controls PIN** under ⚙.
 Each browser asks for it once.
 
+## Display testing
+
+Use **🧪** on a player card, or **Test outputs** on a remote, to run FPP's display test from the dashboard:
+
+- **What to test:** the whole display, a single model (FPP's model list), or a channel range
+- **Pattern:** R‑G‑B chase, color cycle, or solid color (red, green, blue, white at 50%, orange, purple or any custom color)
+- **Speed:** how long each step lasts
+- **Also run on remote FPPs:** sends the test to your remotes too, so props they drive light up
+
+While a test runs, the card shows a **🧪 Testing** banner with a **Stop** button. The test overrides the show
+until it's stopped. It uses the same "Test Start" / "Test Stop" commands as FPP's own Display Testing page.
+
 ## History
 
 Every check is saved, and each card shows a **24-hour or 7-day** history:

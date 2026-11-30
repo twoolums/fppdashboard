@@ -99,13 +99,13 @@
   .foot span { white-space: nowrap; }
   .alert { font-size: 12.5px; border-radius: 8px; padding: 6px 9px; }
   .ctl { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 9px; display: flex; flex-direction: column; gap: 8px; }
-  .ctlrow { display: flex; gap: 6px; align-items: center; }
+  .ctlrow { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
   .ctlrow select { flex: 1; min-width: 0; padding: 7px 8px; }
   .ctlrow button { padding: 7px 11px; font-size: 18px; line-height: 1; min-width: 40px; }
   .ctlrow button.primary { font-size: 14px; }
   .ctlrow button:disabled { opacity: .35; cursor: default; border-color: #2a3d55; }
   .ctlrow button.busy { opacity: .6; }
-  .vol { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 110px; color: var(--dim); font-size: 13px; }
+  .vol { display: flex; align-items: center; gap: 6px; flex: 1 1 150px; min-width: 0; color: var(--dim); font-size: 13px; }
   .vol input { flex: 1; min-width: 0; padding: 0; accent-color: var(--c, var(--accent)); }
   .vol b { color: var(--text); min-width: 34px; text-align: right; font-weight: 600; }
   .hist { border-top: 1px solid var(--line); padding-top: 8px; }
@@ -117,6 +117,20 @@
   .hist .axis { display: flex; justify-content: space-between; color: #5d6b7c; font-size: 10.5px; margin-top: 2px; }
   .hist .leg { display: flex; gap: 10px; flex-wrap: wrap; color: var(--dim); font-size: 11px; margin-top: 3px; }
   .hist .leg i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+  .testing { display: flex; align-items: center; gap: 8px; background: #241b05; border: 1px solid #6b4a12; color: var(--wled);
+             border-radius: 9px; padding: 7px 9px 7px 11px; font-size: 13px; }
+  .testing span { flex: 1; min-width: 0; }
+  .testing button { padding: 5px 10px; font-size: 13px; }
+  .seg { display: flex; gap: 0; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
+  .seg label { flex: 1; margin: 0; text-align: center; padding: 8px 4px; cursor: pointer; color: var(--dim); font-size: 13.5px; border-right: 1px solid var(--line); }
+  .seg label:last-child { border-right: 0; }
+  .seg input { display: none; }
+  .seg label:has(input:checked) { background: #16263a; color: var(--text); font-weight: 600; }
+  .swatches { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
+  .sw { width: 34px; height: 34px; border-radius: 8px; border: 2px solid transparent; cursor: pointer; padding: 0; }
+  .sw.on { border-color: var(--text); box-shadow: 0 0 0 2px var(--bg) inset; }
+  .swatches input[type=color] { width: 44px; height: 34px; padding: 2px; }
+  .warnbox { color: var(--warn); background: #241c0b; border-radius: 8px; padding: 7px 9px; font-size: 12.5px; margin-top: 10px; }
   .toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: #1d2c40; border: 1px solid #2a3d55;
            color: var(--text); padding: 9px 16px; border-radius: 10px; font-size: 14px; z-index: 50; box-shadow: 0 6px 24px #0008;
            opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 92vw; }
@@ -343,6 +357,38 @@
     <button onclick="stopDlg.close()">Cancel</button>
   </div>
 </dialog>
+<dialog id="testDlg">
+  <form onsubmit="startTest(event)">
+    <h2>Display test</h2>
+    <div class="hint" id="tDev" style="margin-top:0"></div>
+    <label for="tTarget">Test</label>
+    <select id="tTarget" onchange="$('tRangeRow').style.display = this.value === '__range' ? '' : 'none'"></select>
+    <div id="tRangeRow" style="display:none"><label for="tRange">Channel range</label><input id="tRange" placeholder="1-1500"></div>
+    <label>Pattern</label>
+    <div class="seg" onchange="$('tColorRow').style.display = document.querySelector('input[name=tPat]:checked').value === 'solid' ? '' : 'none'">
+      <label><input type="radio" name="tPat" value="chase" checked>R‑G‑B chase</label>
+      <label><input type="radio" name="tPat" value="cycle">Color cycle</label>
+      <label><input type="radio" name="tPat" value="solid">Solid color</label>
+    </div>
+    <div id="tColorRow" style="display:none">
+      <label>Color</label>
+      <div class="swatches" id="tSwatches"></div>
+      <div class="hint">White is set to half brightness - full white on a whole display draws a lot of power.</div>
+    </div>
+    <label for="tSpeed">Speed <span id="tSpeedV" style="color:var(--text)"></span></label>
+    <input id="tSpeed" type="range" min="100" max="2000" step="50" value="1000" style="padding:0"
+      oninput="$('tSpeedV').textContent = (this.value / 1000).toFixed(2).replace(/0$/, '') + ' s per step'">
+    <label class="check" id="tRemotesRow"><input type="checkbox" id="tRemotes" checked>Also run on remote FPPs (props they drive light up too)</label>
+    <div class="warnbox" id="tWarn" style="display:none">The show is playing. The test pattern overrides it until you stop the test.</div>
+    <div class="formerr" id="tErr"></div>
+    <div class="actions">
+      <button type="button" class="danger" onclick="stopTest()">■ Stop test</button>
+      <div class="sp"></div>
+      <button type="button" onclick="testDlg.close()">Close</button>
+      <button class="primary">▶ Start test</button>
+    </div>
+  </form>
+</dialog>
 <div class="toast" id="toast"></div>
 <input type="file" id="filePick" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
 
@@ -468,6 +514,7 @@ function brief(h) {
   if (st === "pending") what = "Checking…";
   else if (st === "down") what = `<span class="bad">Offline</span>${h.last_up ? " · last seen " + ago(h.last_up) : ""}`;
   else if (st === "degraded") what = `<span class="warn">${esc(h.problem || "Problem")}</span>`;
+  else if (k === "fpp" && h.testing) what = `<span class="warn">🧪 Testing · ${esc(testLabel(h.testing))}</span>`;
   else if (k === "fpp") {
     const role = h.mode === "remote" ? "Remote" : cap(h.mode || "Player");
     what = h.play_state === "playing"
@@ -618,12 +665,17 @@ function plOptions(ip) {
 function controls(h) {
   const k = h.kind || h.type;
   if (h.state !== "up") return "";
+  const tb = h.testing ? `<div class="testing"><span>🧪 Testing: ${esc(testLabel(h.testing))}</span>
+      <button onclick="ctl('${esc(h.ip)}', {action: 'test_stop', remotes: true}, 'Test stopped', this)">■ Stop</button></div>` : "";
+  if (k === "fpp" && h.mode === "remote") {
+    return tb || `<div class="ctl"><div class="ctlrow"><button title="Display test" onclick="openTest('${esc(h.ip)}')">🧪 Test outputs</button></div></div>`;
+  }
   if (k === "fpp" && h.mode !== "remote") {
     if (!PL[h.ip]) setTimeout(() => loadPlaylists(h.ip), 0);
     if (!SEL[h.ip]) SEL[h.ip] = h.playlist || (h.next || "").split(" · ")[0] || "";
     const playing = h.play_state === "playing", paused = h.play_state === "paused", active = playing || paused;
     const ip = esc(h.ip), vol = VOLDRAG[h.ip] ?? h.volume;
-    return `<div class="ctl">
+    return tb + `<div class="ctl">
       <div class="ctlrow">
         <select class="plsel" data-ip="${ip}" onchange="SEL['${ip}'] = this.value; this.blur()">${plOptions(h.ip)}</select>
         <button class="primary" title="Start this playlist" onclick="startPl('${ip}', this)">▶ Start</button>
@@ -633,6 +685,7 @@ function controls(h) {
         <button title="${paused ? "Resume" : "Pause"}" ${active ? "" : "disabled"} onclick="ctl('${ip}', {action: '${paused ? "resume" : "pause"}'}, '${paused ? "Resumed" : "Paused"}', this)">${paused ? "▶" : "⏸"}</button>
         <button title="Next song" ${active ? "" : "disabled"} onclick="ctl('${ip}', {action: 'next'}, 'Next song', this)">⏭</button>
         <button title="Stop" ${active ? "" : "disabled"} onclick="openStop('${ip}')">⏹</button>
+        <button title="Display test" onclick="openTest('${ip}')">🧪</button>
         ${vol != null ? `<span class="vol">🔊<input type="range" min="0" max="100" value="${vol}"
            oninput="VOLDRAG['${ip}'] = +this.value; this.nextElementSibling.textContent = this.value + '%'"
            onchange="setVol('${ip}', +this.value)"><b>${vol}%</b></span>` : ""}
@@ -657,6 +710,58 @@ function startPl(ip, btn) {
 }
 async function setVol(ip, v) { await ctl(ip, {action: "volume", volume: v}, `Volume ${v}%`); setTimeout(() => delete VOLDRAG[ip], 2500); }
 async function setBri(ip, v) { await ctl(ip, {action: "brightness", bri: Math.round(v * 2.55)}, `Brightness ${v}%`); setTimeout(() => delete VOLDRAG[ip], 2500); }
+/* ---------- display test ---------- */
+const MODELS = {};
+let testIp = null, testColor = "#ff0000";
+const SWATCHES = [["#ff0000", "Red"], ["#00ff00", "Green"], ["#0000ff", "Blue"], ["#808080", "White (50%)"], ["#ff7a00", "Orange"], ["#8000ff", "Purple"]];
+function testLabel(t) {
+  const pat = {RGBChase: "R-G-B chase", RGBCycle: "color cycle", RGBFill: "solid color", SingleChase: "single channel chase"}[t.mode] || t.mode || "test";
+  const whole = /^1-\d{6,}$/.test(t.target || "") || !t.target;
+  return `${pat} · ${whole ? "whole display" : t.target}`;
+}
+async function openTest(ip) {
+  testIp = ip;
+  const h = D.hosts.find(x => x.ip === ip);
+  $("tDev").textContent = `On ${h.name || h.info?.hostname || ip}${h.mode === "remote" ? " (this remote's own outputs)" : ""}`;
+  $("tRemotesRow").style.display = h.mode === "remote" ? "none" : "";
+  $("tWarn").style.display = h.play_state === "playing" ? "" : "none";
+  $("tErr").textContent = ""; $("tRangeRow").style.display = "none";
+  $("tSpeed").dispatchEvent(new Event("input"));
+  $("tSwatches").innerHTML = SWATCHES.map(([c, n]) => `<button type="button" class="sw ${c === testColor ? "on" : ""}" data-c="${c}" title="${n}" style="background:${c}" onclick="pickColor('${c}')"></button>`).join("")
+    + `<input type="color" value="${testColor}" title="Custom color" oninput="pickColor(this.value, true)">`;
+  const fill = list => {
+    $("tTarget").innerHTML = `<option value="">Whole display</option>` +
+      (list.length ? `<optgroup label="Models">${list.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join("")}</optgroup>` : "") +
+      `<option value="__range">Channel range…</option>`;
+  };
+  fill(MODELS[ip] || []);
+  $("testDlg").showModal();
+  if (!MODELS[ip]) {
+    try { MODELS[ip] = (await api(`/api/control/${encodeURIComponent(ip)}/models`)).models; fill(MODELS[ip]); }
+    catch (e) { MODELS[ip] = []; }
+  }
+}
+function pickColor(c, custom) {
+  testColor = c;
+  document.querySelectorAll("#tSwatches .sw").forEach(b => b.classList.toggle("on", !custom && b.dataset.c === c));
+  if (!custom) document.querySelector("#tSwatches input[type=color]").value = c;
+}
+async function startTest(e) {
+  e.preventDefault();
+  let target = $("tTarget").value;
+  if (target === "__range") {
+    target = $("tRange").value.trim();
+    if (!/^\d+(-\d+)?$/.test(target)) { $("tErr").textContent = "Enter a channel range like 1-1500"; return; }
+  }
+  const h = D.hosts.find(x => x.ip === testIp);
+  const body = {action: "test_start", pattern: document.querySelector("input[name=tPat]:checked").value, target,
+                color: testColor, interval: +$("tSpeed").value, remotes: h.mode !== "remote" && $("tRemotes").checked};
+  await ctl(testIp, body, "Test started");
+}
+async function stopTest() {
+  const h = D.hosts.find(x => x.ip === testIp);
+  await ctl(testIp, {action: "test_stop", remotes: h.mode !== "remote" && $("tRemotes").checked}, "Test stopped");
+}
 let stopIp = null;
 function openStop(ip) { stopIp = ip; $("stopDlg").showModal(); }
 function doStop(action) { $("stopDlg").close(); ctl(stopIp, {action}, action === "stop_now" ? "Stopped" : "Will stop after this song"); }
