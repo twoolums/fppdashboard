@@ -16,6 +16,32 @@ A self-hosted dashboard for a Christmas / Halloween light show. It watches your
 Every device gets latency and packet loss. The page has a configurable show name,
 banner photo and logo, and you can drag the cards into any order.
 
+## Show controls
+
+Each FPP **player** card has controls:
+
+- Pick a playlist and press **▶ Start**
+- **⏮ ⏸ ⏭** for previous, pause/resume and next song
+- **⏹** to stop, either right away or after the current song
+- A volume slider
+
+FPP remotes have no controls, because they follow the player. **✎ → Restart FPP / Reboot**
+is there for when a player gets stuck. WLED cards get an on/off button and a brightness
+slider, except while the WLED is receiving show data.
+
+Anyone on your network can open the dashboard, so you can set a **Controls PIN** under ⚙.
+Each browser asks for it once.
+
+## History
+
+Every check is saved, and each card shows a **24-hour or 7-day** history:
+
+- An online/offline strip (green, amber for partly down, red for down)
+- When the show was playing
+- A temperature line, or latency for devices without a temperature sensor
+
+History is kept for 30 days in `data/history.db`.
+
 ## Push notifications
 
 Click 🔔 on the dashboard. Supported services:
@@ -35,8 +61,15 @@ Events you can turn on or off:
 | Device offline | A device fails a set number of checks in a row (adjustable) |
 | Device back online | It recovers, with how long it was down |
 | Running hot | A temperature goes above your "hot" setting. It won't repeat until the device cools below "warm". |
+| Scheduled show didn't start | 5 minutes after the FPP scheduler's start time, the player still isn't playing |
+| Daily show report | Each morning at a time you choose: show times, number of songs, most played, any outages and the hottest device |
 
-Quiet hours mute everything between two times. *Send test* checks your setup, and
+**Show schedule:**
+- **Show hours** limit offline, back-online and hot alerts to the hours you care about.
+  A problem that starts outside those hours is reported when the window opens, if it's still there.
+- **Show season** (for example Oct 1 – Jan 10) silences everything the rest of the year.
+
+Quiet hours mute everything between two times. **Preview** shows today's report without sending it. *Send test* checks your setup, and
 *Recent* shows the last 30 notifications along with whether each one was sent.
 
 ## Deploying from GitHub

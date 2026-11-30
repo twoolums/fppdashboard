@@ -11,6 +11,7 @@ import socket
 import subprocess
 import threading
 import time
+import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 from collections import deque
@@ -19,10 +20,12 @@ from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
 import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from notify import Notifier, merged as merged_notify, EVENT_LABELS
+from notify import Notifier, merged as merged_notify, EVENT_LABELS, in_season
+from history import History
 
 DATA_DIR = os.environ.get("DATA_DIR", "/data")
 HOSTS_FILE = os.path.join(DATA_DIR, "hosts.json")
+STATE_FILE = os.path.join(DATA_DIR, "state.json")
 SETTINGS_FILE = os.path.join(DATA_DIR, "settings.json")
 TIMEOUT = float(os.environ.get("TIMEOUT_SECONDS", "3"))
 PORT = int(os.environ.get("PORT", "8080"))
@@ -39,6 +42,7 @@ DEFAULT_SETTINGS = {
     "temp_warn_c": 60,     # amber at/above this (140 F)
     "temp_hot_c": 75,      # red at/above this (167 F)
     "notify": {},
+    "controls_pin": "",    # optional PIN for show controls
 }
 
 lock = threading.Lock()
@@ -50,6 +54,8 @@ raw = {}            # ip -> last raw responses (for troubleshooting)
 wake = threading.Event()
 last_cycle = {"at": None}
 notifier = Notifier(lambda: settings)
+history = None        # created in main once DATA_DIR exists
+state = {}            # small runtime state kept across restarts (last report date)
 
 
 # ---------------------------------------------------------------- storage
@@ -156,6 +162,8 @@ def check_fpp(ip, res):
     if played is not None and left is not None and played + left > 0:
         res["progress"] = {"played": played, "left": left}
     res["uptime"] = st.get("uptime", "")
+    vol = num(st.get("volume"))
+    res["volume"] = int(vol) if vol is not None else None
     res["warnings"] = [w if isinstance(w, str) else w.get("message", str(w)) for w in (st.get("warnings") or [])]
     temps, other = [], []
     for s in st.get("sensors") or []:
@@ -170,6 +178,10 @@ def check_fpp(ip, res):
     nxt = sched.get("nextPlaylist") if isinstance(sched, dict) else None
     if isinstance(nxt, dict) and nxt.get("playlistName"):
         res["next"] = f'{nxt.get("playlistName")} · {nxt.get("scheduledStartTimeStr", "")}'.strip(" ·")
+        start = num(nxt.get("scheduledStartTime"))
+        if start:
+            res["next_start"] = start / 1000 if start > 1e12 else start
+            res["next_name"] = nxt.get("playlistName", "")
     # system info changes rarely - refresh every 10 minutes
     info = (status.get(ip) or {}).get("info") or {}
     if not info or time.time() - info.get("_at", 0) > 600:
@@ -296,6 +308,37 @@ def check(host):
     return res
 
 
+def save_state():
+    _save(STATE_FILE, state)
+
+
+def build_report(hosts_, results, hours=24):
+    until = time.time()
+    return history.report(hosts_, results, settings, until - hours * 3600, until)
+
+
+def maybe_daily_report(hosts_, results):
+    cfg = notifier.cfg()
+    today = time.strftime("%Y-%m-%d")
+    try:
+        h, m = map(int, cfg["report_time"].split(":"))
+    except (ValueError, KeyError):
+        return
+    t = time.localtime()
+    if (t.tm_hour, t.tm_min) < (h, m) or state.get("last_report") == today:
+        return
+    if "last_report" not in state:        # first start after today's report time: begin tomorrow
+        state["last_report"] = today
+        save_state()
+        return
+    state["last_report"] = today          # once per day, even if it's skipped
+    save_state()
+    if not notifier.can_send("daily_report"):
+        return
+    title, text = build_report(hosts_, results)
+    notifier.send("daily_report", title, text, "low", ["bar_chart"])
+
+
 def poller():
     with ThreadPoolExecutor(max_workers=24) as pool:
         while True:
@@ -312,11 +355,82 @@ def poller():
                 last_cycle["at"] = time.time()
                 snapshot_hosts, snapshot = list(hosts), dict(status)
             try:
+                history.record(snapshot_hosts, snapshot)
+            except Exception as e:
+                print("history error:", e, flush=True)
+            try:
                 notifier.process(snapshot_hosts, snapshot)
+                maybe_daily_report(snapshot_hosts, snapshot)
             except Exception as e:
                 print("notify error:", e, flush=True)
             wake.wait(max(5, int(settings["poll_seconds"])))
             wake.clear()
+
+
+# ---------------------------------------------------------------- show controls
+def fpp_get(ip, path):
+    req = urllib.request.Request(f"http://{ip}{path}")
+    with OPENER.open(req, timeout=8) as r:
+        return r.read()
+
+
+def fpp_post(ip, path, body):
+    req = urllib.request.Request(f"http://{ip}{path}", data=json.dumps(body).encode(), method="POST",
+                                 headers={"Content-Type": "application/json"})
+    with OPENER.open(req, timeout=8) as r:
+        return r.read()
+
+
+def cmd(name, *args):
+    return "/api/command/" + "/".join(urllib.parse.quote(str(x), safe="") for x in (name,) + args)
+
+
+def control(ip, kind, b):
+    """Run one control action. Returns an error message or None."""
+    action = b.get("action", "")
+    try:
+        if kind == "fpp":
+            if action == "start":
+                name = str(b.get("playlist") or "")
+                if not name:
+                    return "Pick a playlist"
+                fpp_get(ip, f"/api/playlist/{urllib.parse.quote(name, safe='')}/start")
+            elif action == "stop_now":
+                fpp_get(ip, "/api/playlists/stop")
+            elif action == "stop_graceful":
+                fpp_get(ip, "/api/playlists/stopgracefully")
+            elif action == "pause":
+                fpp_get(ip, "/api/playlists/pause")
+            elif action == "resume":
+                fpp_get(ip, "/api/playlists/resume")
+            elif action == "next":
+                fpp_get(ip, cmd("Next Playlist Item"))
+            elif action == "prev":
+                fpp_get(ip, cmd("Prev Playlist Item"))
+            elif action == "volume":
+                v = max(0, min(100, int(b.get("volume", 0))))
+                try:
+                    fpp_post(ip, "/api/system/volume", {"volume": v})
+                except Exception:
+                    fpp_get(ip, cmd("Volume Set", v))
+            elif action == "restart_fppd":
+                fpp_get(ip, "/api/system/fppd/restart")
+            elif action == "reboot":
+                fpp_get(ip, "/api/system/reboot")
+            else:
+                return "Unknown action"
+        elif kind == "wled":
+            if action == "power":
+                fpp_post(ip, "/json/state", {"on": bool(b.get("on"))})
+            elif action == "brightness":
+                fpp_post(ip, "/json/state", {"on": True, "bri": max(1, min(255, int(b.get("bri", 128))))})
+            else:
+                return "Unknown action"
+        else:
+            return "This device has no controls"
+    except Exception as e:
+        return f"Device didn't accept it: {getattr(e, 'reason', e)}"
+    return None
 
 
 # ---------------------------------------------------------------- web
@@ -348,6 +462,10 @@ class Handler(BaseHTTPRequestHandler):
         n = int(self.headers.get("Content-Length") or 0)
         return self.rfile.read(min(n, limit)) if n else b""
 
+    def pin_ok(self):
+        pin = settings.get("controls_pin") or ""
+        return not pin or self.headers.get("X-Control-Pin", "") == pin
+
     def jbody(self):
         try:
             return json.loads(self.body() or b"{}")
@@ -363,12 +481,31 @@ class Handler(BaseHTTPRequestHandler):
             with lock:
                 out = [{**h, **status.get(h["ip"], {"ip": h["ip"], "state": "pending"}), "type": h["type"]}
                        for h in hosts]
-                return self.send(200, {"hosts": out, "settings": {k: v for k, v in settings.items() if k != "notify"},
-                                       "notify_on": bool(settings["notify"].get("enabled")), "last_cycle": last_cycle["at"],
+                return self.send(200, {"hosts": out, "settings": {k: v for k, v in settings.items() if k not in ("notify", "controls_pin")},
+                                       "notify_on": bool(settings["notify"].get("enabled")), "pin_set": bool(settings.get("controls_pin")), "last_cycle": last_cycle["at"],
                                        "now": time.time(), "ping": bool(PING),
                                        "banner": bool(media_path("banner")), "logo": bool(media_path("logo"))})
+        if path.startswith("/api/history/"):
+            ip = urllib.parse.unquote(path.rsplit("/", 1)[1])
+            q = urllib.parse.parse_qs(self.path.partition("?")[2])
+            hours = 168 if q.get("hours", ["24"])[0] == "168" else 24
+            return self.send(200, history.series(ip, hours, 96 if hours == 24 else 84))
+        if path == "/api/report":
+            with lock:
+                hs, rs = list(hosts), dict(status)
+            title, text = build_report(hs, rs)
+            return self.send(200, {"title": title, "text": text})
+        if path.startswith("/api/control/") and path.endswith("/playlists"):
+            ip = urllib.parse.unquote(path.split("/")[3])
+            if not self.pin_ok():
+                return self.send(401, {"error": "PIN required"})
+            try:
+                pls = get_json(ip, "/api/playlists")
+                return self.send(200, {"playlists": sorted(p if isinstance(p, str) else p.get("name", "") for p in pls)})
+            except Exception as e:
+                return self.send(502, {"error": str(getattr(e, "reason", e))})
         if path.startswith("/api/raw/"):
-            ip = path.rsplit("/", 1)[1]
+            ip = urllib.parse.unquote(path.rsplit("/", 1)[1])
             return self.send(200, raw.get(ip, {}))
         if path in ("/media/banner", "/media/logo"):
             p = media_path(path.rsplit("/", 1)[1])
@@ -400,6 +537,28 @@ class Handler(BaseHTTPRequestHandler):
                 _save(HOSTS_FILE, hosts)
             wake.set()
             return self.send(201, {"ok": True})
+        if self.path.startswith("/api/control/"):
+            ip = urllib.parse.unquote(self.path.split("/")[3])
+            if not self.pin_ok():
+                return self.send(401, {"error": "PIN required"})
+            with lock:
+                known = next((h for h in hosts if h["ip"] == ip), None)
+                kind = (status.get(ip) or {}).get("kind") or (known or {}).get("type")
+            if not known:
+                return self.send(404, {"error": "Unknown device"})
+            err = control(ip, kind, self.jbody())
+            if err:
+                return self.send(400, {"error": err})
+            wake.set()
+            return self.send(200, {"ok": True})
+        if self.path == "/api/report/send":
+            with lock:
+                hs, rs = list(hosts), dict(status)
+            title, text = build_report(hs, rs)
+            notifier.send("daily_report", title, text, "low", ["bar_chart"], force=True)
+            return self.send(200, {"ok": True})
+        if self.path == "/api/pin":
+            return self.send(200 if self.pin_ok() else 401, {"ok": self.pin_ok()})
         if self.path == "/api/refresh":
             wake.set()
             return self.send(200, {"ok": True})
@@ -420,6 +579,8 @@ class Handler(BaseHTTPRequestHandler):
                     if b.get("temp_unit") in ("F", "C"): settings["temp_unit"] = b["temp_unit"]
                     if "temp_warn_c" in b: settings["temp_warn_c"] = float(b["temp_warn_c"])
                     if "temp_hot_c" in b: settings["temp_hot_c"] = float(b["temp_hot_c"])
+                    if "controls_pin" in b and b["controls_pin"] != "••••":
+                        settings["controls_pin"] = re.sub(r"\D", "", str(b["controls_pin"]))[:8]
                 except (TypeError, ValueError):
                     return self.send(400, {"error": "Invalid value"})
                 _save(SETTINGS_FILE, settings)
@@ -430,8 +591,12 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 cfg = merged_notify(b)
                 cfg["offline_after"] = max(1, min(20, int(cfg["offline_after"])))
-                for k in ("quiet_start", "quiet_end"):
+                for k in ("quiet_start", "quiet_end", "hours_start", "hours_end", "report_time"):
                     h, m = str(cfg[k]).split(":"); cfg[k] = f"{int(h) % 24:02d}:{int(m) % 60:02d}"
+                for k in ("season_start", "season_end"):
+                    mo, d = str(cfg[k]).split("-"); cfg[k] = f"{int(mo):02d}-{int(d):02d}"
+                    if not (1 <= int(mo) <= 12 and 1 <= int(d) <= 31):
+                        raise ValueError
                 if cfg["service"] not in ("ntfy", "pushover", "discord"):
                     raise ValueError
             except (TypeError, ValueError):
@@ -459,7 +624,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_PUT(self):
         if self.path.startswith("/api/hosts/"):
-            ip = self.path.rsplit("/", 1)[1]
+            ip = urllib.parse.unquote(self.path.rsplit("/", 1)[1])
             b = self.jbody()
             new_ip = str(b.get("ip", ip)).strip()
             if not HOST_RE.match(new_ip) or b.get("type", "auto") not in TYPES:
@@ -484,12 +649,14 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_DELETE(self):
         if self.path.startswith("/api/hosts/"):
-            ip = self.path.rsplit("/", 1)[1]
+            ip = urllib.parse.unquote(self.path.rsplit("/", 1)[1])
             with lock:
                 before = len(hosts)
                 hosts[:] = [h for h in hosts if h["ip"] != ip]
                 status.pop(ip, None); pings.pop(ip, None)
                 _save(HOSTS_FILE, hosts)
+            if len(hosts) < before:
+                history.forget(ip)
             return self.send(200 if len(hosts) < before else 404, {"ok": len(hosts) < before})
         if self.path in ("/api/media/banner", "/api/media/logo"):
             p = media_path(self.path.rsplit("/", 1)[1])
@@ -501,6 +668,10 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     load()
+    history = History(os.path.join(DATA_DIR, "history.db"))
+    if os.path.exists(STATE_FILE):
+        with open(STATE_FILE) as f:
+            state.update(json.load(f))
     threading.Thread(target=poller, daemon=True).start()
     print(f"Show Monitor on :{PORT} watching {len(hosts)} device(s); ping {'available' if PING else 'not found - using TCP timing'}", flush=True)
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

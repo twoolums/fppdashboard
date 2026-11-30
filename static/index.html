@@ -43,7 +43,7 @@
 
   /* tiles */
   .tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin: 14px 0; }
-  .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 18px; }
+  .tile { min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 18px; }
   .tile .k { color: var(--dim); font-size: 12.5px; }
   .tile .v { font-size: 26px; font-weight: 800; margin-top: 2px; }
   .tile .s { color: var(--dim); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -51,13 +51,25 @@
 
   /* cards */
   .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); }
-  .card { background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--c, var(--other));
+  .card { min-width: 0; background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--c, var(--other));
           border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
   .card.down { border-color: #5a2430; border-left-color: var(--down); background: #170f16; }
   .card.degraded { border-left-color: var(--warn); }
   .card.dragging { opacity: .4; }
   .card.over { outline: 2px dashed var(--accent); }
-  .head { display: flex; align-items: flex-start; gap: 8px; }
+  .head { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; user-select: none; }
+  .htext { min-width: 0; flex: 1; }
+  .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chev { color: var(--dim); font-size: 13px; transition: transform .15s; display: inline-block; padding: 5px 2px 0; }
+  .card.collapsed .chev { transform: rotate(-90deg); }
+  .card.collapsed { gap: 6px; padding-top: 11px; padding-bottom: 11px; }
+  .card.collapsed .body { display: none; }
+  .brief { display: none; align-items: center; gap: 10px; font-size: 13px; color: #c8d3df; margin-top: 3px; min-width: 0; }
+  .card.collapsed .brief { display: flex; }
+  .card.collapsed .ip { display: none; }
+  .brief .what { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .brief .mini { white-space: nowrap; font-weight: 700; font-size: 12.5px; }
+  .body { display: flex; flex-direction: column; gap: 10px; }
   .name { font-size: 17px; font-weight: 800; }
   .ip { color: var(--dim); font-size: 12.5px; }
   .ip a { color: inherit; text-decoration: none; } .ip a:hover { text-decoration: underline; }
@@ -86,6 +98,33 @@
   .foot b { color: var(--text); font-weight: 600; }
   .foot span { white-space: nowrap; }
   .alert { font-size: 12.5px; border-radius: 8px; padding: 6px 9px; }
+  .ctl { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 9px; display: flex; flex-direction: column; gap: 8px; }
+  .ctlrow { display: flex; gap: 6px; align-items: center; }
+  .ctlrow select { flex: 1; min-width: 0; padding: 7px 8px; }
+  .ctlrow button { padding: 7px 11px; font-size: 18px; line-height: 1; min-width: 40px; }
+  .ctlrow button.primary { font-size: 14px; }
+  .ctlrow button:disabled { opacity: .35; cursor: default; border-color: #2a3d55; }
+  .ctlrow button.busy { opacity: .6; }
+  .vol { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 110px; color: var(--dim); font-size: 13px; }
+  .vol input { flex: 1; min-width: 0; padding: 0; accent-color: var(--c, var(--accent)); }
+  .vol b { color: var(--text); min-width: 34px; text-align: right; font-weight: 600; }
+  .hist { border-top: 1px solid var(--line); padding-top: 8px; }
+  .hist .top { display: flex; align-items: center; gap: 8px; color: var(--dim); font-size: 11.5px; margin-bottom: 4px; }
+  .hist .top .sp { flex: 1; }
+  .hist .rng { background: none; border: 0; padding: 0 2px; font-size: 11.5px; color: var(--dim); cursor: pointer; }
+  .hist .rng.on { color: var(--text); font-weight: 700; text-decoration: underline; }
+  .hist svg { display: block; width: 100%; height: 70px; }
+  .hist .axis { display: flex; justify-content: space-between; color: #5d6b7c; font-size: 10.5px; margin-top: 2px; }
+  .hist .leg { display: flex; gap: 10px; flex-wrap: wrap; color: var(--dim); font-size: 11px; margin-top: 3px; }
+  .hist .leg i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+  .toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: #1d2c40; border: 1px solid #2a3d55;
+           color: var(--text); padding: 9px 16px; border-radius: 10px; font-size: 14px; z-index: 50; box-shadow: 0 6px 24px #0008;
+           opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 92vw; }
+  .toast.show { opacity: 1; } .toast.err { border-color: #5a2430; color: #ff8b99; }
+  .devact { display: flex; gap: 8px; margin-top: 6px; }
+  pre.report { white-space: pre-wrap; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px;
+               font: 13px/1.5 system-ui, sans-serif; margin: 8px 0 0; display: none; }
+  .md { display: flex; gap: 6px; align-items: center; } .md select { width: auto; flex: 1; }
   .alert.w { color: var(--warn); background: #241c0b; } .alert.e { color: #ff8b99; background: #2a121a; }
   .empty { color: var(--dim); text-align: center; padding: 60px 0; grid-column: 1 / -1; }
   .legend { display: flex; gap: 14px; color: var(--dim); font-size: 12px; margin: 12px 2px 0; flex-wrap: wrap; }
@@ -119,7 +158,17 @@
   #notifyDlg { width: min(480px, 94vw); }
 
   @media (max-width: 1100px) { .tiles { grid-template-columns: repeat(2, 1fr); } }
-  @media (max-width: 600px) { .banner { flex-wrap: wrap; } .clockbox { margin: 0; width: 100%; } .tiles { grid-template-columns: 1fr; } }
+  @media (max-width: 600px) {
+    .wrap { padding: 10px; }
+    .banner { flex-wrap: wrap; padding: 16px; } .clockbox { margin: 0; width: 100%; }
+    .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 10px 0; }
+    .tile { min-width: 0; } .tile .s { white-space: normal; }
+    .tiles .tile:last-child { grid-column: 1 / -1; }
+    .tile { padding: 10px 12px; } .tile .v { font-size: 20px; } .tile .v span[style] { font-size: 16px !important; }
+    .grid { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+    .state { font-size: 11px; }
+  }
+  @media (max-width: 420px) { .brief .lat { display: none; } }
 </style>
 </head>
 <body>
@@ -131,6 +180,7 @@
       <div class="clock num" id="clock"></div>
       <div class="btnrow">
         <button onclick="refresh()">↻ Refresh</button>
+        <button onclick="toggleAll()" title="Collapse / expand all cards" id="foldBtn">▾▴</button>
         <button onclick="openNotify()" title="Notifications" id="bellBtn">🔕</button>
         <button onclick="openSettings()" title="Settings">⚙</button>
         <button class="primary" onclick="openEdit()">+ Add</button>
@@ -151,7 +201,7 @@
   <div class="legend">
     <span style="--c:var(--fpp)">FPP player</span><span style="--c:var(--remote)">FPP remote</span>
     <span style="--c:var(--falcon)">Falcon</span><span style="--c:var(--wled)">WLED</span><span style="--c:var(--other)">Other</span>
-    <span style="--c:transparent">Drag cards to reorder</span>
+    <span style="--c:transparent">Tap a card's name to open or close it · drag cards to reorder</span>
   </div>
 </div>
 
@@ -171,6 +221,13 @@
       <option value="other">Other (ping only)</option>
     </select>
     <div class="hint">Auto-detect tries FPP, then WLED, then Falcon, and remembers what it finds.</div>
+    <div id="devActs" style="display:none">
+      <label>FPP actions</label>
+      <div class="devact">
+        <button type="button" onclick="devAction('restart_fppd', 'Restart the FPP software on this device? The show stops briefly.')">↻ Restart FPP</button>
+        <button type="button" class="danger" onclick="devAction('reboot', 'Reboot this device? It will be offline for a minute or two.')">⏻ Reboot</button>
+      </div>
+    </div>
     <div class="formerr" id="formerr"></div>
     <div class="actions">
       <button type="button" class="danger" id="delBtn" onclick="removeDevice()">Remove</button>
@@ -200,6 +257,9 @@
       <div><label for="sWarn">Warm at (<span class="u">°F</span>)</label><input id="sWarn" type="number" step="1"></div>
       <div><label for="sHot">Hot at (<span class="u">°F</span>)</label><input id="sHot" type="number" step="1"></div>
     </div>
+    <label for="sPin">Controls PIN (optional)</label>
+    <input id="sPin" inputmode="numeric" maxlength="8" placeholder="No PIN - anyone on your network can use the controls" autocomplete="off">
+    <div class="hint">If set, the show controls ask for this PIN once per browser. Clear the box to remove it.</div>
     <label>Banner photo</label>
     <div class="imgrow"><span id="bannerState"></span>
       <button type="button" onclick="pickImage('banner')">Upload…</button>
@@ -244,6 +304,23 @@
         <option value="3">3 failed checks in a row</option><option value="5">5 failed checks in a row</option><option value="10">10 failed checks in a row</option></select>
       <div class="hint" id="nAfterHint"></div>
     </div>
+    <div class="section"><h3>Show schedule</h3>
+      <label class="check"><input type="checkbox" id="nHours">Only alert about offline / hot devices between</label>
+      <div class="two"><input id="nHs" type="time"><input id="nHe" type="time"></div>
+      <div class="hint">Alerts held back outside these hours are sent when the window opens, if the problem is still there.</div>
+      <label class="check" style="margin-top:12px"><input type="checkbox" id="nSeason">Show season - send nothing outside</label>
+      <div class="two"><div class="md"><select id="nSm1"></select><select id="nSd1"></select></div>
+                       <div class="md"><select id="nSm2"></select><select id="nSd2"></select></div></div>
+      <div class="hint">For example Oct 1 – Jan 10 covers Halloween through Christmas. It wraps over New Year's.</div>
+    </div>
+    <div class="section"><h3>Daily report</h3>
+      <div class="two" style="align-items:end">
+        <div><label for="nRep">Send the daily report at</label><input id="nRep" type="time"></div>
+        <div class="devact"><button type="button" onclick="previewReport()">Preview</button><button type="button" onclick="sendReport()">Send now</button></div>
+      </div>
+      <div class="hint">Covers the previous 24 hours. Turn it on or off with “Daily show report” above.</div>
+      <pre class="report" id="nReport"></pre>
+    </div>
     <div class="section"><h3>Quiet hours</h3>
       <label class="check"><input type="checkbox" id="nQuiet">Don't send anything between</label>
       <div class="two"><input id="nQs" type="time"><input id="nQe" type="time"></div>
@@ -258,6 +335,15 @@
     </div>
   </form>
 </dialog>
+<dialog id="stopDlg" style="width:min(320px,92vw)">
+  <h2>Stop the show?</h2>
+  <div style="display:flex;flex-direction:column;gap:8px;margin-top:12px">
+    <button onclick="doStop('stop_graceful')">⏹ Stop after this song</button>
+    <button class="danger" onclick="doStop('stop_now')">■ Stop now</button>
+    <button onclick="stopDlg.close()">Cancel</button>
+  </div>
+</dialog>
+<div class="toast" id="toast"></div>
 <input type="file" id="filePick" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
 
 <script>
@@ -359,15 +445,69 @@ function card(h) {
   if (i.hostname && h.name && i.hostname !== h.name) foot.push(`<span>Host <b>${esc(i.hostname)}</b></span>`);
   foot.push(`<span>Checked <b>${ago(h.checked)}</b></span>`);
 
-  return `<div class="card ${st}" style="--c:${accent(h)}" draggable="true" data-ip="${esc(h.ip)}">
-    <div class="head"><div><div class="name">${esc(title)}</div>
-      <div class="ip"><a href="http://${esc(h.ip)}/" target="_blank">${esc(h.ip)}</a></div></div>
+  return `<div class="card ${st}${isCollapsed(h.ip) ? " collapsed" : ""}" style="--c:${accent(h)}" draggable="true" data-ip="${esc(h.ip)}">
+    <div class="head" onclick="toggleCard(event, '${esc(h.ip)}')">
+      <span class="chev">▾</span>
+      <div class="htext"><div class="name">${esc(title)}</div>
+        <div class="ip"><a href="http://${esc(h.ip)}/" target="_blank">${esc(h.ip)}</a></div>
+        <div class="brief">${brief(h)}</div></div>
       <span class="state ${stateCls}">${stateTxt}</span>
       <button class="icon" title="Edit" onclick="openEdit('${esc(h.ip)}')">✎</button></div>
-    ${chipHtml ? `<div class="chips">${chipHtml}</div>` : ""}
-    ${mid}${metrics}${temps}${alerts}
-    <div class="foot">${foot.join("")}</div>
+    <div class="body">
+      ${chipHtml ? `<div class="chips">${chipHtml}</div>` : ""}
+      ${mid}${controls(h)}${metrics}${temps}${histBox(h)}${alerts}
+      <div class="foot">${foot.join("")}</div>
+    </div>
   </div>`;
+}
+
+/* one-line summary shown when a card is closed */
+function brief(h) {
+  const st = h.state || "pending", k = h.kind || h.type, w = h.wled || {};
+  let what;
+  if (st === "pending") what = "Checking…";
+  else if (st === "down") what = `<span class="bad">Offline</span>${h.last_up ? " · last seen " + ago(h.last_up) : ""}`;
+  else if (st === "degraded") what = `<span class="warn">${esc(h.problem || "Problem")}</span>`;
+  else if (k === "fpp") {
+    const role = h.mode === "remote" ? "Remote" : cap(h.mode || "Player");
+    what = h.play_state === "playing"
+      ? `<span class="good">▶ ${esc(h.song || h.sequence || "Playing")}</span>${h.progress ? " · " + mmss(h.progress.left) + " left" : ""}`
+      : `${role} · ${esc(cap(h.play_state || "idle"))}`;
+  } else if (k === "wled") what = w.live ? `<span class="good">Live${w.live_mode ? " · " + esc(w.live_mode) : ""}</span>` : w.on ? `On · ${w.bri ?? "–"}%` : "Off";
+  else if (k === "falcon") what = (h.info || {}).version ? "Firmware " + esc(h.info.version) : "Controller";
+  else what = "Responding to ping";
+  const mini = [];
+  if (st === "up" && (h.temps || []).length) {
+    const hi = h.temps.reduce((a, b) => b.c > a.c ? b : a);
+    mini.push(`<span class="mini num ${tCls(hi.c)}">${tFmt(hi.c)}</span>`);
+  }
+  if (st !== "down" && h.latency_ms != null) mini.push(`<span class="mini num lat" style="color:var(--dim)">${h.latency_ms} ms</span>`);
+  return `<span class="what">${what}</span>${mini.join("")}`;
+}
+
+/* open / closed state is remembered per browser, so the phone and the desktop can differ */
+const FOLD_KEY = "showmonitor-folded";
+function foldState() { try { return JSON.parse(localStorage.getItem(FOLD_KEY)) || {}; } catch { return {}; } }
+function saveFold(f) { try { localStorage.setItem(FOLD_KEY, JSON.stringify(f)); } catch {} }
+let FOLD = foldState();
+function isCollapsed(ip) {
+  if (ip in (FOLD.cards || {})) return FOLD.cards[ip];
+  if (typeof FOLD.all === "boolean") return FOLD.all;
+  return window.innerWidth < 700;                 // phones start with cards closed
+}
+function toggleCard(e, ip) {
+  if (e.target.closest("a, button")) return;      // let the IP link and ✎ work normally
+  FOLD.cards = FOLD.cards || {};
+  FOLD.cards[ip] = !isCollapsed(ip);
+  saveFold(FOLD);
+  e.currentTarget.closest(".card").classList.toggle("collapsed", FOLD.cards[ip]);
+  if (!FOLD.cards[ip]) setTimeout(() => loadHist(ip), 0);
+}
+function toggleAll() {
+  const anyOpen = (D?.hosts || []).some(h => !isCollapsed(h.ip));
+  FOLD = {all: anyOpen, cards: {}};
+  saveFold(FOLD);
+  document.querySelectorAll(".card").forEach(c => c.classList.toggle("collapsed", anyOpen));
 }
 
 function tiles() {
@@ -405,7 +545,7 @@ async function load() {
   try {
     D = await (await fetch("/api/status")).json();
     header(); tiles();
-    if (!document.querySelector(".card.dragging"))
+    if (!document.querySelector(".card.dragging") && !ctlBusy())
       $("grid").innerHTML = D.hosts.length ? D.hosts.map(card).join("") : `<div class="empty">No devices yet - click “+ Add”.</div>`;
     $("updated").textContent = D.last_cycle ? `Updated ${new Date(D.last_cycle * 1000).toLocaleTimeString()} · every ${D.settings.poll_seconds}s` : "Running first check…";
     const bad = D.hosts.filter(h => h.state === "down" || h.state === "degraded").length;
@@ -427,6 +567,163 @@ document.addEventListener("drop", async e => {
   await fetch("/api/order", {method: "POST", body: JSON.stringify({order})}); dragIp = null; load();
 });
 
+/* ---------- show controls ---------- */
+const PL = {}, SEL = {}, VOLDRAG = {};
+let pinTried = false;
+const getPin = () => { try { return localStorage.getItem("showmonitor-pin") || ""; } catch { return ""; } };
+const setPin = v => { try { localStorage.setItem("showmonitor-pin", v); } catch {} };
+function toast(msg, err) {
+  const t = $("toast"); t.textContent = msg; t.className = "toast show" + (err ? " err" : "");
+  clearTimeout(t._h); t._h = setTimeout(() => t.className = "toast", err ? 4500 : 2200);
+}
+function ctlBusy() {
+  const a = document.activeElement;
+  return !!(a && a.closest && a.closest(".ctl") && (a.tagName === "SELECT" || a.type === "range")) || Object.values(VOLDRAG).some(Boolean);
+}
+async function api(url, opts = {}, retry = true) {
+  opts.headers = Object.assign({}, opts.headers, {"X-Control-Pin": getPin()});
+  const r = await fetch(url, opts);
+  if (r.status === 401 && retry) {
+    const pin = prompt("Enter the controls PIN:");
+    if (pin === null) throw new Error("PIN needed");
+    setPin(pin.trim());
+    return api(url, opts, false);
+  }
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
+  return d;
+}
+async function ctl(ip, body, okMsg, btn) {
+  if (btn) btn.classList.add("busy");
+  try {
+    await api(`/api/control/${encodeURIComponent(ip)}`, {method: "POST", body: JSON.stringify(body)});
+    if (okMsg) toast(okMsg);
+    setTimeout(load, 1200);
+  } catch (e) { toast(e.message, true); }
+  finally { if (btn) btn.classList.remove("busy"); }
+}
+async function loadPlaylists(ip) {
+  if (PL[ip]?.loading || (PL[ip] && Date.now() - PL[ip].at < 120000)) return;
+  PL[ip] = Object.assign(PL[ip] || {list: []}, {loading: true});
+  try { const d = await api(`/api/control/${encodeURIComponent(ip)}/playlists`); PL[ip] = {list: d.playlists, at: Date.now()}; }
+  catch (e) { PL[ip] = {list: PL[ip].list || [], at: Date.now(), err: e.message}; }
+  document.querySelectorAll(`select.plsel[data-ip="${CSS.escape(ip)}"]`).forEach(sel => { if (document.activeElement !== sel) sel.innerHTML = plOptions(ip); });
+}
+function plOptions(ip) {
+  const list = PL[ip]?.list || [];
+  if (!list.length) return `<option value="">${PL[ip]?.err ? "Couldn't load playlists" : "Loading playlists…"}</option>`;
+  const sel = SEL[ip] || "";
+  return list.map(n => `<option ${n === sel ? "selected" : ""}>${esc(n)}</option>`).join("");
+}
+function controls(h) {
+  const k = h.kind || h.type;
+  if (h.state !== "up") return "";
+  if (k === "fpp" && h.mode !== "remote") {
+    if (!PL[h.ip]) setTimeout(() => loadPlaylists(h.ip), 0);
+    if (!SEL[h.ip]) SEL[h.ip] = h.playlist || (h.next || "").split(" · ")[0] || "";
+    const playing = h.play_state === "playing", paused = h.play_state === "paused", active = playing || paused;
+    const ip = esc(h.ip), vol = VOLDRAG[h.ip] ?? h.volume;
+    return `<div class="ctl">
+      <div class="ctlrow">
+        <select class="plsel" data-ip="${ip}" onchange="SEL['${ip}'] = this.value; this.blur()">${plOptions(h.ip)}</select>
+        <button class="primary" title="Start this playlist" onclick="startPl('${ip}', this)">▶ Start</button>
+      </div>
+      <div class="ctlrow">
+        <button title="Previous song" ${active ? "" : "disabled"} onclick="ctl('${ip}', {action: 'prev'}, 'Previous song', this)">⏮</button>
+        <button title="${paused ? "Resume" : "Pause"}" ${active ? "" : "disabled"} onclick="ctl('${ip}', {action: '${paused ? "resume" : "pause"}'}, '${paused ? "Resumed" : "Paused"}', this)">${paused ? "▶" : "⏸"}</button>
+        <button title="Next song" ${active ? "" : "disabled"} onclick="ctl('${ip}', {action: 'next'}, 'Next song', this)">⏭</button>
+        <button title="Stop" ${active ? "" : "disabled"} onclick="openStop('${ip}')">⏹</button>
+        ${vol != null ? `<span class="vol">🔊<input type="range" min="0" max="100" value="${vol}"
+           oninput="VOLDRAG['${ip}'] = +this.value; this.nextElementSibling.textContent = this.value + '%'"
+           onchange="setVol('${ip}', +this.value)"><b>${vol}%</b></span>` : ""}
+      </div></div>`;
+  }
+  if (k === "wled" && !(h.wled || {}).live) {
+    const w = h.wled || {}, ip = esc(h.ip), bri = VOLDRAG[h.ip] ?? w.bri ?? 50;
+    return `<div class="ctl"><div class="ctlrow">
+      <button onclick="ctl('${ip}', {action: 'power', on: ${!w.on}}, '${w.on ? "Turned off" : "Turned on"}', this)">${w.on ? "⏻ Turn off" : "⏻ Turn on"}</button>
+      <span class="vol">☀<input type="range" min="1" max="100" value="${bri}"
+         oninput="VOLDRAG['${ip}'] = +this.value; this.nextElementSibling.textContent = this.value + '%'"
+         onchange="setBri('${ip}', +this.value)"><b>${bri}%</b></span>
+    </div></div>`;
+  }
+  return "";
+}
+function startPl(ip, btn) {
+  const sel = document.querySelector(`select.plsel[data-ip="${CSS.escape(ip)}"]`);
+  const name = sel?.value || SEL[ip];
+  if (!name) return toast("Pick a playlist first", true);
+  ctl(ip, {action: "start", playlist: name}, `Starting ${name}`, btn);
+}
+async function setVol(ip, v) { await ctl(ip, {action: "volume", volume: v}, `Volume ${v}%`); setTimeout(() => delete VOLDRAG[ip], 2500); }
+async function setBri(ip, v) { await ctl(ip, {action: "brightness", bri: Math.round(v * 2.55)}, `Brightness ${v}%`); setTimeout(() => delete VOLDRAG[ip], 2500); }
+let stopIp = null;
+function openStop(ip) { stopIp = ip; $("stopDlg").showModal(); }
+function doStop(action) { $("stopDlg").close(); ctl(stopIp, {action}, action === "stop_now" ? "Stopped" : "Will stop after this song"); }
+async function devAction(action, question) {
+  if (!editing || !confirm(question)) return;
+  await ctl(editing, {action}, action === "reboot" ? "Rebooting…" : "Restarting FPP…");
+  $("editDlg").close();
+}
+
+/* ---------- history chart ---------- */
+const HIST = {}, RANGE = {};
+function histBox(h) {
+  const r = RANGE[h.ip] || 24, c = HIST[h.ip + ":" + r];
+  if (!c || Date.now() - c.at > 60000) setTimeout(() => loadHist(h.ip), 0);
+  return `<div class="hist" data-ip="${esc(h.ip)}">${c ? histSvg(h, c.data) : `<div class="top">History</div><div style="height:70px"></div>`}</div>`;
+}
+async function loadHist(ip) {
+  const r = RANGE[ip] || 24, key = ip + ":" + r;
+  if (HIST[key]?.loading) return;
+  if (!document.querySelector(`.card[data-ip="${CSS.escape(ip)}"]:not(.collapsed)`)) return;   // only for open cards
+  HIST[key] = Object.assign(HIST[key] || {}, {loading: true});
+  try {
+    const data = await (await fetch(`/api/history/${encodeURIComponent(ip)}?hours=${r}`)).json();
+    HIST[key] = {data, at: Date.now()};
+    const h = D.hosts.find(x => x.ip === ip), box = document.querySelector(`.hist[data-ip="${CSS.escape(ip)}"]`);
+    if (h && box) box.innerHTML = histSvg(h, data);
+  } catch { HIST[key] = {at: Date.now() - 50000, data: HIST[key]?.data}; }
+}
+function setRange(ip, r) { RANGE[ip] = r; loadHist(ip); const c = HIST[ip + ":" + r]; const box = document.querySelector(`.hist[data-ip="${CSS.escape(ip)}"]`); if (c && box) box.innerHTML = histSvg(D.hosts.find(x => x.ip === ip), c.data); }
+function histSvg(h, d) {
+  if (!d || !d.buckets) return "";
+  const B = d.buckets, n = B.length, W = 300, bw = W / n, k = h.kind || h.type, r = RANGE[h.ip] || 24;
+  const showPlay = k === "fpp" && h.mode !== "remote";
+  let svg = "";
+  B.forEach((b, i) => {
+    const x = (i * bw).toFixed(2), w = (bw + 0.3).toFixed(2);
+    const col = !b ? "#1b2838" : b.up >= 0.999 ? "#2fd27a" : b.up > 0 ? "#ffc23d" : "#ff5468";
+    svg += `<rect x="${x}" y="0" width="${w}" height="8" fill="${col}"/>`;
+    if (showPlay) svg += `<rect x="${x}" y="11" width="${w}" height="6" fill="${b && b.play > 0 ? "#2fd27a" : "#1b2838"}" opacity="${b && b.play > 0 ? (0.35 + 0.65 * b.play).toFixed(2) : 1}"/>`;
+  });
+  // temperature line (or latency if no temperature sensor)
+  const useT = B.some(b => b && b.temp != null), vals = B.map(b => b ? (useT ? (b.temp != null ? toUnit(b.temp) : null) : b.lat) : null);
+  const nums = vals.filter(v => v != null);
+  let legLine = "";
+  if (nums.length) {
+    let lo = Math.min(...nums), hi = Math.max(...nums); if (hi - lo < 4) { lo -= 2; hi += 2; }
+    const top = showPlay ? 22 : 14, bot = 66, y = v => bot - (v - lo) / (hi - lo) * (bot - top);
+    let path = "", pen = false;
+    vals.forEach((v, i) => { if (v == null) { pen = false; return; } path += `${pen ? "L" : "M"}${((i + 0.5) * bw).toFixed(1)},${y(v).toFixed(1)}`; pen = true; });
+    const col = useT ? "#ffb02e" : "#3aa0ff";
+    if (useT) { const hy = Math.max(top, Math.min(bot, y(toUnit(D.settings.temp_hot_c)))); if (toUnit(D.settings.temp_hot_c) <= hi + 2) svg += `<line x1="0" x2="${W}" y1="${hy}" y2="${hy}" stroke="#ff5468" stroke-dasharray="3 3" stroke-width="0.8" opacity=".6"/>`; }
+    svg += `<path d="${path}" fill="none" stroke="${col}" stroke-width="1.6" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`;
+    const unit = useT ? "°" + D.settings.temp_unit : " ms";
+    legLine = `<span><i style="background:${col}"></i>${useT ? "Temp" : "Latency"} ${Math.round(Math.min(...nums))}–${Math.round(Math.max(...nums))}${unit}</span>`;
+  }
+  const upB = B.filter(Boolean), upPct = upB.length ? 100 * upB.reduce((a, b) => a + b.up, 0) / upB.length : null;
+  const ip = esc(h.ip);
+  return `<div class="top"><span>History</span><span class="sp"></span>
+      <button class="rng ${r === 24 ? "on" : ""}" onclick="setRange('${ip}', 24)">24 h</button>
+      <button class="rng ${r === 168 ? "on" : ""}" onclick="setRange('${ip}', 168)">7 days</button></div>
+    <svg viewBox="0 0 ${W} 70" preserveAspectRatio="none">${svg}</svg>
+    <div class="axis"><span>${r === 24 ? "24 h ago" : "7 days ago"}</span><span>${r === 24 ? "12 h" : "3½ days"}</span><span>now</span></div>
+    <div class="leg"><span><i style="background:#2fd27a"></i>Online${upPct != null ? ` ${upPct >= 99.95 ? "100" : upPct.toFixed(1)}%` : ""}</span>
+      ${showPlay ? `<span><i style="background:#2fd27a;opacity:.6"></i>Playing</span>` : ""}${legLine}
+      ${upB.length < n * 0.9 ? `<span style="color:#5d6b7c">gray = no data yet</span>` : ""}</div>`;
+}
+
 /* devices */
 function openEdit(ip) {
   editing = ip || null;
@@ -435,6 +732,7 @@ function openEdit(ip) {
   $("fIp").value = h?.ip || ""; $("fName").value = h?.name || ""; $("fType").value = h?.type || "auto";
   $("delBtn").style.display = h ? "" : "none";
   $("rawLink").style.display = h ? "" : "none"; if (h) $("rawLink").href = `/api/raw/${encodeURIComponent(h.ip)}`;
+  $("devActs").style.display = h && (h.kind || h.type) === "fpp" && h.state === "up" ? "" : "none";
   $("formerr").textContent = ""; $("editDlg").showModal();
 }
 async function saveDevice(e) {
@@ -460,6 +758,7 @@ function openSettings() {
   $("sPoll").value = s.poll_seconds;
   $("sWarn").value = fromC(s.temp_warn_c); $("sHot").value = fromC(s.temp_hot_c);
   document.querySelectorAll(".u").forEach(x => x.textContent = "°" + s.temp_unit);
+  $("sPin").value = D.pin_set ? "••••" : "";
   $("bannerState").textContent = D.banner ? "Photo set" : "None"; $("logoState").textContent = D.logo ? "Logo set" : "None";
   $("setErr").textContent = ""; $("setDlg").showModal();
 }
@@ -474,7 +773,8 @@ async function saveSettings(e) {
   const unit = $("sUnit").value, toC = v => unit === "F" ? (v - 32) * 5/9 : v;
   const r = await fetch("/api/settings", {method: "POST", body: JSON.stringify({
     title: $("sTitle").value, subtitle: $("sSub").value, poll_seconds: +$("sPoll").value, temp_unit: unit,
-    temp_warn_c: toC(+$("sWarn").value), temp_hot_c: toC(+$("sHot").value)})});
+    temp_warn_c: toC(+$("sWarn").value), temp_hot_c: toC(+$("sHot").value), controls_pin: $("sPin").value.trim()})});
+  if ($("sPin").value.trim() && $("sPin").value.trim() !== "••••") setPin($("sPin").value.trim());
   if (!r.ok) { $("setErr").textContent = (await r.json()).error; return; }
   $("setDlg").close(); load();
 }
@@ -497,7 +797,10 @@ function notifyForm() {
     ntfy_server: $("nServer").value.trim() || "https://ntfy.sh", ntfy_token: $("nTok").value.trim(),
     pushover_user: $("nPUser").value.trim(), pushover_token: $("nPTok").value.trim(), discord_webhook: $("nHook").value.trim(),
     events: ev, offline_after: +$("nAfter").value, quiet_enabled: $("nQuiet").checked,
-    quiet_start: $("nQs").value || "23:00", quiet_end: $("nQe").value || "07:00"};
+    quiet_start: $("nQs").value || "23:00", quiet_end: $("nQe").value || "07:00",
+    hours_enabled: $("nHours").checked, hours_start: $("nHs").value || "16:00", hours_end: $("nHe").value || "23:59",
+    season_enabled: $("nSeason").checked, season_start: `${$("nSm1").value}-${$("nSd1").value}`, season_end: `${$("nSm2").value}-${$("nSd2").value}`,
+    report_time: $("nRep").value || "08:00"};
 }
 function renderLog(log) {
   $("nLog").innerHTML = log.length ? log.map(l => `<div>${new Date(l.at * 1000).toLocaleString([], {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"})}
@@ -511,9 +814,28 @@ async function openNotify() {
   $("nEvents").innerHTML = Object.entries(NL).map(([k, v]) =>
     `<label class="check"><input type="checkbox" data-ev="${k}" ${c.events[k] ? "checked" : ""}>${esc(v)}${k === "temp_hot" ? ` <span class="hint" style="margin:0 0 0 6px">(above your “hot” setting)</span>` : ""}</label>`).join("");
   $("nAfter").value = c.offline_after; $("nQuiet").checked = c.quiet_enabled; $("nQs").value = c.quiet_start; $("nQe").value = c.quiet_end;
+  $("nHours").checked = c.hours_enabled; $("nHs").value = c.hours_start; $("nHe").value = c.hours_end;
+  $("nSeason").checked = c.season_enabled; setMD("nSm1", "nSd1", c.season_start); setMD("nSm2", "nSd2", c.season_end);
+  $("nRep").value = c.report_time; $("nReport").style.display = "none";
   const upd = () => $("nAfterHint").textContent = `About ${Math.round(+$("nAfter").value * D.settings.poll_seconds)} seconds at your current check interval.`;
   $("nAfter").onchange = upd; upd();
   renderLog(d.log); showSvc(); $("nErr").textContent = ""; $("notifyDlg").showModal();
+}
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+function setMD(mId, dId, mmdd) {
+  const [m, d] = (mmdd || "01-01").split("-");
+  $(mId).innerHTML = MONTHS.map((n, i) => `<option value="${String(i + 1).padStart(2, "0")}">${n}</option>`).join("");
+  $(dId).innerHTML = Array.from({length: 31}, (_, i) => `<option value="${String(i + 1).padStart(2, "0")}">${i + 1}</option>`).join("");
+  $(mId).value = m; $(dId).value = d;
+}
+async function previewReport() {
+  const d = await (await fetch("/api/report")).json();
+  $("nReport").textContent = d.title + "\n\n" + d.text; $("nReport").style.display = "block";
+}
+async function sendReport() {
+  await fetch("/api/notify", {method: "POST", body: JSON.stringify(notifyForm())});   // use what's on screen
+  await fetch("/api/report/send", {method: "POST"});
+  toast("Report sent"); setTimeout(async () => renderLog((await (await fetch("/api/notify")).json()).log), 1500);
 }
 async function saveNotify(e) {
   e.preventDefault();
