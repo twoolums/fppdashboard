@@ -22,6 +22,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from notify import Notifier, merged as merged_notify, EVENT_LABELS, in_season
 from history import History
+import scenes as scenelib
 
 DATA_DIR = os.environ.get("DATA_DIR", "/data")
 HOSTS_FILE = os.path.join(DATA_DIR, "hosts.json")
@@ -55,6 +56,9 @@ wake = threading.Event()
 last_cycle = {"at": None}
 notifier = Notifier(lambda: settings)
 history = None        # created in main once DATA_DIR exists
+custom_scenes = None  # created in main
+WLED_META = {}        # ip -> {effects, palettes, at}
+LAST_SCENE = {}       # ip -> {name, icon, fx}
 state = {}            # small runtime state kept across restarts (last report date)
 
 
@@ -223,7 +227,18 @@ def check_wled(ip, res):
         "signal": wifi.get("signal"), "rssi": wifi.get("rssi"),
         "live": bool(info.get("live")), "live_mode": info.get("lm", ""), "live_ip": info.get("lip", ""),
         "preset": state.get("ps") if isinstance(state.get("ps"), int) and state.get("ps", -1) > 0 else None,
+        "lor": state.get("lor", 0),
     }
+    segs = [sg for sg in (state.get("seg") or []) if isinstance(sg, dict)]
+    res["wled"]["segs"] = [sg.get("id", i) for i, sg in enumerate(segs)] or [0]
+    fx = segs[0].get("fx") if segs else None
+    res["wled"]["fx"] = fx
+    last = LAST_SCENE.get(ip)
+    if last and last.get("fx") == fx and state.get("on"):
+        res["wled"]["scene"] = f'{last["icon"]} {last["name"]}'
+    elif fx is not None and ip in WLED_META:
+        effects = WLED_META[ip]["effects"]
+        res["wled"]["effect"] = effects[fx] if 0 <= fx < len(effects) else ""
     res["uptime"] = fmt_secs(info.get("uptime"))
     res["play_state"] = "live" if res["wled"]["live"] else ("on" if state.get("on") else "off")
 
@@ -391,6 +406,23 @@ def cmd(name, *args):
     return "/api/command/" + "/".join(urllib.parse.quote(str(x), safe="") for x in (name,) + args)
 
 
+def wled_meta(ip, fresh=False):
+    m = WLED_META.get(ip)
+    if not m or fresh or time.time() - m["at"] > 3600:
+        m = {"effects": get_json(ip, "/json/eff"), "palettes": get_json(ip, "/json/pal"), "at": time.time()}
+        WLED_META[ip] = m
+    return m
+
+
+def apply_scene(ip, scene, brightness=None, take_over=False):
+    meta = wled_meta(ip)
+    segs = (status.get(ip) or {}).get("wled", {}).get("segs") or [0]
+    payload, fx_name = scenelib.build_state(scene, meta["effects"], meta["palettes"], segs, brightness, take_over)
+    fpp_post(ip, "/json/state", payload)
+    LAST_SCENE[ip] = {"name": scene["name"], "icon": scene.get("icon", ""), "fx": payload["seg"][0]["fx"]}
+    return fx_name
+
+
 def control(ip, kind, b):
     """Run one control action. Returns an error message or None."""
     action = b.get("action", "")
@@ -450,6 +482,23 @@ def control(ip, kind, b):
                 fpp_post(ip, "/json/state", {"on": bool(b.get("on"))})
             elif action == "brightness":
                 fpp_post(ip, "/json/state", {"on": True, "bri": max(1, min(255, int(b.get("bri", 128))))})
+            elif action == "scene":
+                if isinstance(b.get("scene"), dict):          # preview from the editor
+                    try:
+                        scene = scenelib.CustomScenes.build(b["scene"])
+                    except (ValueError, TypeError) as e:
+                        return str(e)
+                else:
+                    scene = custom_scenes.get(str(b.get("scene_id", "")))
+                if not scene:
+                    return "Unknown scene"
+                bri = b.get("brightness")
+                apply_scene(ip, scene, int(bri) if bri else None, bool(b.get("take_over")))
+            elif action == "preset":
+                fpp_post(ip, "/json/state", {"ps": int(b.get("id", 0)), **({"lor": 1} if b.get("take_over") else {})})
+                LAST_SCENE.pop(ip, None)
+            elif action == "release":
+                fpp_post(ip, "/json/state", {"lor": 0})
             else:
                 return "Unknown action"
         else:
@@ -521,6 +570,22 @@ class Handler(BaseHTTPRequestHandler):
                 hs, rs = list(hosts), dict(status)
             title, text = build_report(hs, rs)
             return self.send(200, {"title": title, "text": text})
+        if path == "/api/scenes":
+            return self.send(200, {"categories": scenelib.CATEGORIES, "builtin": scenelib.BUILTIN, "custom": custom_scenes.items})
+        if path.startswith("/api/control/") and path.endswith("/wled"):
+            ip = urllib.parse.unquote(path.split("/")[3])
+            try:
+                m = wled_meta(ip)
+            except Exception as e:
+                return self.send(502, {"error": str(getattr(e, "reason", e))})
+            presets = []
+            try:
+                pj = get_json(ip, "/presets.json")
+                presets = sorted(({"id": int(k), "name": v.get("n") or f"Preset {k}"} for k, v in pj.items()
+                                  if k != "0" and isinstance(v, dict) and v), key=lambda x: x["id"])
+            except Exception:
+                pass
+            return self.send(200, {"effects": m["effects"], "palettes": m["palettes"], "presets": presets})
         if path.startswith("/api/control/") and path.endswith("/models"):
             ip = urllib.parse.unquote(path.split("/")[3])
             if not self.pin_ok():
@@ -586,6 +651,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(400, {"error": err})
             wake.set()
             return self.send(200, {"ok": True})
+        if self.path == "/api/scenes":
+            if not self.pin_ok():
+                return self.send(401, {"error": "PIN required"})
+            try:
+                with lock:
+                    sc = custom_scenes.upsert(self.jbody())
+            except (ValueError, TypeError) as e:
+                return self.send(400, {"error": str(e)})
+            return self.send(200, sc)
         if self.path == "/api/report/send":
             with lock:
                 hs, rs = list(hosts), dict(status)
@@ -683,6 +757,12 @@ class Handler(BaseHTTPRequestHandler):
         self.send(404, {"error": "not found"})
 
     def do_DELETE(self):
+        if self.path.startswith("/api/scenes/"):
+            if not self.pin_ok():
+                return self.send(401, {"error": "PIN required"})
+            with lock:
+                ok = custom_scenes.delete(urllib.parse.unquote(self.path.rsplit("/", 1)[1]))
+            return self.send(200 if ok else 404, {"ok": ok})
         if self.path.startswith("/api/hosts/"):
             ip = urllib.parse.unquote(self.path.rsplit("/", 1)[1])
             with lock:
@@ -704,6 +784,7 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     load()
     history = History(os.path.join(DATA_DIR, "history.db"))
+    custom_scenes = scenelib.CustomScenes(os.path.join(DATA_DIR, "scenes.json"))
     if os.path.exists(STATE_FILE):
         with open(STATE_FILE) as f:
             state.update(json.load(f))

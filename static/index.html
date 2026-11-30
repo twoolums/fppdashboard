@@ -117,6 +117,33 @@
   .hist .axis { display: flex; justify-content: space-between; color: #5d6b7c; font-size: 10.5px; margin-top: 2px; }
   .hist .leg { display: flex; gap: 10px; flex-wrap: wrap; color: var(--dim); font-size: 11px; margin-top: 3px; }
   .hist .leg i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+  #sceneDlg { width: min(820px, 96vw); padding: 18px 18px 14px; }
+  .scn-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .scn-head h2 { margin: 0; flex: 1; }
+  .chipsel { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0 2px; align-items: center; }
+  .chipsel .lbl { color: var(--dim); font-size: 12.5px; margin-right: 2px; }
+  .chipsel button { border-radius: 999px; padding: 5px 12px; font-size: 13px; }
+  .chipsel button.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin: 12px 0 12px; overflow-x: auto; scrollbar-width: none; }
+  .tabs button { background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; padding: 8px 12px; color: var(--dim); white-space: nowrap; }
+  .tabs button.on { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
+  .tiles2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; max-height: min(52vh, 460px); overflow-y: auto; padding: 2px; }
+  .tile2 { position: relative; background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 12px 10px 10px; text-align: left;
+           display: flex; flex-direction: column; gap: 6px; min-height: 104px; cursor: pointer; }
+  .tile2:hover { border-color: #3a5576; }
+  .tile2.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+  .tile2 .ic { font-size: 26px; line-height: 1; }
+  .tile2 .nm { font-weight: 600; font-size: 13.5px; }
+  .tile2 .bar { height: 8px; border-radius: 4px; margin-top: auto; }
+  .tile2 .ed { position: absolute; top: 6px; right: 6px; padding: 2px 7px; font-size: 12px; background: transparent; border-color: transparent; color: var(--dim); }
+  .tile2 .ed:hover { color: var(--text); border-color: var(--line); }
+  .tile2.add { align-items: center; justify-content: center; color: var(--dim); border-style: dashed; }
+  .scn-foot { display: flex; align-items: center; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+  .scn-foot .vol { min-width: 160px; }
+  .cols3 { display: flex; gap: 10px; }
+  .cols3 input { width: 56px; height: 40px; padding: 2px; }
+  .emojis { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 6px; }
+  .emojis button { padding: 3px 6px; font-size: 18px; background: transparent; }
   .testing { display: flex; align-items: center; gap: 8px; background: #241b05; border: 1px solid #6b4a12; color: var(--wled);
              border-radius: 9px; padding: 7px 9px 7px 11px; font-size: 13px; }
   .testing span { flex: 1; min-width: 0; }
@@ -389,6 +416,46 @@
     </div>
   </form>
 </dialog>
+<dialog id="sceneDlg">
+  <div class="scn-head"><h2>✨ Scenes</h2><button onclick="sceneDlg.close()">Close</button></div>
+  <div class="chipsel" id="scnDevs"></div>
+  <div class="tabs" id="scnTabs"></div>
+  <div class="tiles2" id="scnTiles"></div>
+  <div class="scn-foot">
+    <span class="vol">☀<input type="range" id="scnBri" min="1" max="100" value="70"
+       oninput="$('scnBriV').textContent = this.value + '%'" onchange="sceneBrightness(+this.value)"><b id="scnBriV">70%</b></span>
+    <button onclick="scenePower(false)">⏻ Off</button>
+    <label class="check" id="scnTakeRow" style="margin:0;display:none"><input type="checkbox" id="scnTake">Cover the light show while it's running</label>
+  </div>
+</dialog>
+<dialog id="scnEdit">
+  <form onsubmit="saveScene(event)">
+    <h2 id="seTitle">New scene</h2>
+    <div class="two">
+      <div><label for="seName">Name</label><input id="seName" required maxlength="40" placeholder="Porch Party"></div>
+      <div><label for="seIcon">Icon</label><input id="seIcon" maxlength="4" style="width:70px"></div>
+    </div>
+    <div class="emojis" id="seEmojis"></div>
+    <label>Colors <span class="hint" style="margin:0">(black = off, handy for gaps between colors)</span></label>
+    <div class="cols3"><input type="color" id="seC1"><input type="color" id="seC2"><input type="color" id="seC3"></div>
+    <div class="two">
+      <div><label for="seFx">Effect</label><select id="seFx"></select></div>
+      <div><label for="sePal">Colors from</label><select id="sePal"></select></div>
+    </div>
+    <div class="two">
+      <div><label>Speed <b id="seSxV"></b></label><input type="range" id="seSx" min="0" max="255" style="padding:0" oninput="$('seSxV').textContent = this.value"></div>
+      <div><label>Intensity <b id="seIxV"></b></label><input type="range" id="seIx" min="0" max="255" style="padding:0" oninput="$('seIxV').textContent = this.value"></div>
+    </div>
+    <div class="formerr" id="seErr"></div>
+    <div class="actions">
+      <button type="button" class="danger" id="seDel" onclick="deleteScene()">Delete</button>
+      <div class="sp"></div>
+      <button type="button" onclick="previewScene()">👁 Preview</button>
+      <button type="button" onclick="scnEdit.close()">Cancel</button>
+      <button class="primary">Save</button>
+    </div>
+  </form>
+</dialog>
 <div class="toast" id="toast"></div>
 <input type="file" id="filePick" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
 
@@ -446,8 +513,10 @@ function card(h) {
     }
   } else if (st === "up" && k === "wled") {
     const w = h.wled || {};
-    mid = `<div class="np"><div class="t">${w.live ? "Receiving show data" : w.on ? "On" + (w.preset ? ` · preset ${w.preset}` : "") : "Off"}</div>
-      <div class="sub">${w.live && w.live_ip ? "From " + esc(w.live_ip) : `Brightness ${w.bri ?? "–"}%`}</div></div>`;
+    const look = w.scene ? esc(w.scene) : w.effect ? "Effect: " + esc(w.effect) : (w.preset ? `Preset ${w.preset}` : "On");
+    const overriding = w.live && w.lor > 0;
+    mid = `<div class="np"><div class="t">${w.live && !overriding ? "Receiving show data" : w.on ? look : "Off"}</div>
+      <div class="sub">${w.live && !overriding && w.live_ip ? "From " + esc(w.live_ip) : overriding ? "Scene is overriding the show data" : `Brightness ${w.bri ?? "–"}%`}</div></div>`;
   } else if (st === "up" && k === "falcon") {
     mid = `<div class="np"><div class="t">Pixel controller</div><div class="sub">Falcon${i.version ? " · firmware " + esc(i.version) : ""}</div></div>`;
   }
@@ -520,7 +589,8 @@ function brief(h) {
     what = h.play_state === "playing"
       ? `<span class="good">▶ ${esc(h.song || h.sequence || "Playing")}</span>${h.progress ? " · " + mmss(h.progress.left) + " left" : ""}`
       : `${role} · ${esc(cap(h.play_state || "idle"))}`;
-  } else if (k === "wled") what = w.live ? `<span class="good">Live${w.live_mode ? " · " + esc(w.live_mode) : ""}</span>` : w.on ? `On · ${w.bri ?? "–"}%` : "Off";
+  } else if (k === "wled") what = w.live && !(w.lor > 0) ? `<span class="good">Live${w.live_mode ? " · " + esc(w.live_mode) : ""}</span>`
+      : w.on ? (w.scene ? `${esc(w.scene)} · ${w.bri ?? "–"}%` : `On · ${w.bri ?? "–"}%`) : "Off";
   else if (k === "falcon") what = (h.info || {}).version ? "Firmware " + esc(h.info.version) : "Controller";
   else what = "Responding to ping";
   const mini = [];
@@ -620,7 +690,9 @@ let pinTried = false;
 const getPin = () => { try { return localStorage.getItem("showmonitor-pin") || ""; } catch { return ""; } };
 const setPin = v => { try { localStorage.setItem("showmonitor-pin", v); } catch {} };
 function toast(msg, err) {
-  const t = $("toast"); t.textContent = msg; t.className = "toast show" + (err ? " err" : "");
+  const t = $("toast"), host = [...document.querySelectorAll("dialog[open]")].pop() || document.body;
+  if (t.parentElement !== host) host.appendChild(t);          // open dialogs sit above the page, so show it inside
+  t.textContent = msg; t.className = "toast show" + (err ? " err" : "");
   clearTimeout(t._h); t._h = setTimeout(() => t.className = "toast", err ? 4500 : 2200);
 }
 function ctlBusy() {
@@ -691,10 +763,15 @@ function controls(h) {
            onchange="setVol('${ip}', +this.value)"><b>${vol}%</b></span>` : ""}
       </div></div>`;
   }
-  if (k === "wled" && !(h.wled || {}).live) {
+  if (k === "wled") {
     const w = h.wled || {}, ip = esc(h.ip), bri = VOLDRAG[h.ip] ?? w.bri ?? 50;
-    return `<div class="ctl"><div class="ctlrow">
-      <button onclick="ctl('${ip}', {action: 'power', on: ${!w.on}}, '${w.on ? "Turned off" : "Turned on"}', this)">${w.on ? "⏻ Turn off" : "⏻ Turn on"}</button>
+    const back = w.live && w.lor > 0 ? `<div class="testing"><span>✨ Scene is covering the show</span>
+        <button onclick="ctl('${ip}', {action: 'release'}, 'Back to the show', this)">↩ Give back to show</button></div>` : "";
+    if (w.live && !(w.lor > 0)) return `<div class="ctl"><div class="ctlrow"><button class="primary" onclick="openScenes('${ip}')">✨ Scenes</button>
+        <span class="hint" style="margin:0">Showing the light show right now</span></div></div>`;
+    return back + `<div class="ctl"><div class="ctlrow">
+      <button class="primary" onclick="openScenes('${ip}')">✨ Scenes</button>
+      <button onclick="ctl('${ip}', {action: 'power', on: ${!w.on}}, '${w.on ? "Turned off" : "Turned on"}', this)">${w.on ? "⏻ Off" : "⏻ On"}</button>
       <span class="vol">☀<input type="range" min="1" max="100" value="${bri}"
          oninput="VOLDRAG['${ip}'] = +this.value; this.nextElementSibling.textContent = this.value + '%'"
          onchange="setBri('${ip}', +this.value)"><b>${bri}%</b></span>
@@ -710,6 +787,105 @@ function startPl(ip, btn) {
 }
 async function setVol(ip, v) { await ctl(ip, {action: "volume", volume: v}, `Volume ${v}%`); setTimeout(() => delete VOLDRAG[ip], 2500); }
 async function setBri(ip, v) { await ctl(ip, {action: "brightness", bri: Math.round(v * 2.55)}, `Brightness ${v}%`); setTimeout(() => delete VOLDRAG[ip], 2500); }
+/* ---------- WLED scenes ---------- */
+let SC = null, scTab = "Holidays", scSel = [], scActive = {}, scEditing = null;
+const WMETA = {};
+const bar = cols => `background:linear-gradient(90deg, ${cols.map(c => c === "#000000" ? "#1b2838" : c).join(", ")})`;
+async function wmeta(ip) {
+  if (!WMETA[ip]) { try { WMETA[ip] = await api(`/api/control/${encodeURIComponent(ip)}/wled`); } catch { WMETA[ip] = {effects: [], palettes: [], presets: []}; } }
+  return WMETA[ip];
+}
+async function openScenes(ip) {
+  if (!SC) SC = await (await fetch("/api/scenes")).json();
+  scSel = [ip];
+  const h = D.hosts.find(x => x.ip === ip);
+  $("scnBri").value = h?.wled?.bri || 70; $("scnBri").dispatchEvent(new Event("input"));
+  renderScenes(); $("sceneDlg").showModal();
+  wmeta(ip).then(() => scTab === "On device" && renderScenes());
+}
+function wleds() { return D.hosts.filter(h => (h.kind || h.type) === "wled" && h.state === "up"); }
+function renderScenes() {
+  const ws = wleds();
+  $("scnDevs").innerHTML = `<span class="lbl">Apply to</span>` + ws.map(h =>
+    `<button class="${scSel.includes(h.ip) ? "on" : ""}" onclick="toggleDev('${esc(h.ip)}')">${esc(h.name || h.info?.hostname || h.ip)}</button>`).join("")
+    + (ws.length > 1 ? `<button onclick="scSel = wleds().map(h => h.ip); renderScenes()">All</button>` : "");
+  const tabs = [...SC.categories, "My scenes", "On device"];
+  $("scnTabs").innerHTML = tabs.map(t => `<button class="${t === scTab ? "on" : ""}" onclick="scTab = '${t}'; renderScenes()">${t}</button>`).join("");
+  $("scnTakeRow").style.display = ws.some(h => scSel.includes(h.ip) && h.wled?.live) ? "" : "none";
+  let html = "";
+  if (scTab === "On device") {
+    const m = WMETA[scSel[0]];
+    if (!m) { html = `<div class="hint">Loading…</div>`; wmeta(scSel[0]).then(renderScenes); }
+    else if (!m.presets.length) html = `<div class="hint" style="grid-column:1/-1">No presets saved on this WLED. Presets you save in the WLED app show up here.</div>`;
+    else html = m.presets.map(p => `<button class="tile2" onclick="applyPreset(${p.id})"><span class="ic">💾</span><span class="nm">${esc(p.name)}</span>
+        <span class="hint" style="margin:0">Preset ${p.id}</span></button>`).join("");
+  } else {
+    const list = scTab === "My scenes" ? SC.custom : SC.builtin.filter(x => x.cat === scTab);
+    html = list.map(x => `<div class="tile2 ${Object.values(scActive).includes(x.id) ? "on" : ""}" role="button" tabindex="0" onclick="applyScene('${x.id}')">
+        <span class="ic">${esc(x.icon)}</span><span class="nm">${esc(x.name)}</span><span class="bar" style="${bar(x.colors)}"></span>
+        ${scTab === "My scenes" ? `<button class="ed" title="Edit" onclick="event.stopPropagation(); editScene('${x.id}')">✎</button>` : ""}</div>`).join("");
+    if (scTab === "My scenes") html += `<button class="tile2 add" onclick="editScene()"><span class="ic">＋</span><span>New scene</span></button>`;
+  }
+  $("scnTiles").innerHTML = html;
+}
+function toggleDev(ip) {
+  scSel = scSel.includes(ip) ? scSel.filter(x => x !== ip) : [...scSel, ip];
+  if (!scSel.length) scSel = [ip];
+  renderScenes();
+}
+async function forSelected(body, msg) {
+  const results = await Promise.allSettled(scSel.map(ip => api(`/api/control/${encodeURIComponent(ip)}`, {method: "POST", body: JSON.stringify(body)})));
+  const bad = results.filter(r => r.status === "rejected");
+  bad.length ? toast(bad[0].reason.message, true) : toast(msg);
+  setTimeout(load, 1200);
+  return !bad.length;
+}
+async function applyScene(id) {
+  const x = [...SC.builtin, ...SC.custom].find(s => s.id === id);
+  if (await forSelected({action: "scene", scene_id: id, brightness: +$("scnBri").value, take_over: $("scnTake").checked}, `${x.icon} ${x.name}`))
+    { scSel.forEach(ip => scActive[ip] = id); renderScenes(); }
+}
+async function applyPreset(n) { await forSelected({action: "preset", id: n, take_over: $("scnTake").checked}, `Preset ${n}`); }
+async function sceneBrightness(v) { await forSelected({action: "brightness", bri: Math.round(v * 2.55)}, `Brightness ${v}%`); }
+async function scenePower(on) { await forSelected({action: "power", on}, on ? "On" : "Off"); scSel.forEach(ip => delete scActive[ip]); renderScenes(); }
+
+const EMOJI = ["⭐","🎄","🎃","🦃","❄️","🎆","💘","☘️","🐣","🇺🇸","🎂","🎉","🏈","⚾","🏀","💡","🌈","🌊","🔥","🌸","💜","💚","🧡","💙"];
+async function editScene(id) {
+  scEditing = id ? SC.custom.find(s => s.id === id) : null;
+  const x = scEditing || {name: "", icon: "⭐", colors: ["#ff0000", "#00ff00", "#0000ff"], fx: ["Twinklefox"], pal: "Colors Only", sx: 128, ix: 128};
+  $("seTitle").textContent = scEditing ? "Edit scene" : "New scene";
+  $("seName").value = x.name; $("seIcon").value = x.icon;
+  $("seEmojis").innerHTML = EMOJI.map(e => `<button type="button" onclick="$('seIcon').value='${e}'">${e}</button>`).join("");
+  ["seC1", "seC2", "seC3"].forEach((k, i) => $(k).value = x.colors[i] || "#000000");
+  $("seSx").value = x.sx; $("seIx").value = x.ix; $("seSx").dispatchEvent(new Event("input")); $("seIx").dispatchEvent(new Event("input"));
+  $("seDel").style.display = scEditing ? "" : "none"; $("seErr").textContent = "";
+  const m = await wmeta(scSel[0]);
+  const fx = (x.fx || ["Solid"])[0], effects = m.effects.length ? m.effects.filter(e => e && e !== "RSVD" && e !== "-") : ["Solid", "Twinklefox", "Twinkle", "Running", "Breathe", "Rainbow"];
+  $("seFx").innerHTML = [...new Set(effects)].sort((a, b) => a.localeCompare(b)).map(e => `<option ${e === fx ? "selected" : ""}>${esc(e)}</option>`).join("");
+  const pals = m.palettes.length ? m.palettes : ["Default"];
+  $("sePal").innerHTML = `<option value="Colors Only">My colors above</option>` + pals.filter(p => !p.startsWith("*")).map(p => `<option ${p === x.pal ? "selected" : ""}>${esc(p)}</option>`).join("");
+  if (x.pal === "Colors Only") $("sePal").value = "Colors Only";
+  $("scnEdit").showModal();
+}
+function sceneForm() {
+  return {id: scEditing?.id, name: $("seName").value.trim() || "Preview", icon: $("seIcon").value || "⭐",
+    colors: [$("seC1").value, $("seC2").value, $("seC3").value], fx: $("seFx").value, pal: $("sePal").value, sx: +$("seSx").value, ix: +$("seIx").value};
+}
+async function previewScene() { await forSelected({action: "scene", scene: sceneForm(), brightness: +$("scnBri").value, take_over: $("scnTake").checked}, "Previewing on the lights"); }
+async function saveScene(e) {
+  e.preventDefault();
+  try {
+    const sc = await api("/api/scenes", {method: "POST", body: JSON.stringify(sceneForm())});
+    SC = await (await fetch("/api/scenes")).json(); scTab = "My scenes"; renderScenes(); $("scnEdit").close();
+    applyScene(sc.id);
+  } catch (err) { $("seErr").textContent = err.message; }
+}
+async function deleteScene() {
+  if (!scEditing || !confirm(`Delete “${scEditing.name}”?`)) return;
+  await api(`/api/scenes/${encodeURIComponent(scEditing.id)}`, {method: "DELETE"});
+  SC = await (await fetch("/api/scenes")).json(); renderScenes(); $("scnEdit").close();
+}
+
 /* ---------- display test ---------- */
 const MODELS = {};
 let testIp = null, testColor = "#ff0000";

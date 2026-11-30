@@ -32,6 +32,24 @@ slider, except while the WLED is receiving show data.
 Anyone on your network can open the dashboard, so you can set a **Controls PIN** under ⚙.
 Each browser asks for it once.
 
+## WLED scenes
+
+**✨ Scenes** on a WLED card opens a picker like the Govee and smart-light apps have. Tap a tile and the lights change.
+
+- **Holidays:** Classic Christmas, Candy Cane, Retro C9, Winter Wonderland, Snowfall, Halloween, Spooky Flicker, Glowing Eyes, Thanksgiving, Fourth of July, Red/White/Blue, New Year's, Valentine's, St. Patrick's, Easter
+- **Accents:** warm and cool white, Candlelight, Soft Breathe, Sunset, Ocean, Northern Lights, Rainbow, Fireplace
+- **Events:** Birthday, Party, Game Day (black & gold, red & white), Pink & Blue, Wedding, Pride
+- **Seasons:** Autumn, Spring, Summer Night, Winter Frost
+- **My scenes:** make your own with 3 colors, any effect your WLED has, a palette, speed and intensity. **Preview** tries a scene on the lights before you save it.
+- **On device:** presets you've saved in the WLED app
+
+**Apply to** lets you send a scene to several WLEDs at once. The brightness slider and **Off** affect the selected
+devices. Scenes look effects up by name on each device and fall back to similar effects, so they work across WLED
+versions.
+
+While a WLED is receiving the light show, tick **Cover the light show** to show a scene anyway. The card then offers
+**Give back to show**.
+
 ## Display testing
 
 Use **🧪** on a player card, or **Test outputs** on a remote, to run FPP's display test from the dashboard:

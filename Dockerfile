@@ -4,7 +4,7 @@ FROM python:3.12-alpine
 RUN apk add --no-cache tzdata
 
 WORKDIR /app
-COPY app.py notify.py history.py ./
+COPY app.py notify.py history.py scenes.py ./
 COPY static ./static
 
 ENV DATA_DIR=/data PORT=8080 PYTHONUNBUFFERED=1
